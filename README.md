@@ -136,6 +136,45 @@ All authenticated endpoints require a Clerk session token in `Authorization: Bea
 | Guest (public) | `GET /v1/invite/:token`, `POST /v1/invite/:token/rsvp` |
 | Active Hours | `GET/POST /v1/active-hours`, `PATCH/DELETE /v1/active-hours/:id` |
 
+## Branch Strategy
+
+```
+feature/* ──→ dev ──→ staging ──→ main
+                        │
+                        └── CI runs automated tests
+```
+
+| Branch | Purpose | Merges to |
+|--------|---------|-----------|
+| `feature/*` | Isolated work on a single feature (e.g. `feature/trust-engine`) | `dev` via PR |
+| `dev` | Integration branch — all features come together here | `staging` via PR |
+| `staging` | Test gate — CI runs the full test suite, manual QA happens here | `main` via PR |
+| `main` | Production-ready code, stable at all times | deployed |
+
+### Feature branches
+
+Each significant feature should be developed on its own branch off `dev`:
+
+```bash
+git checkout dev
+git checkout -b feature/visibility-resolver
+# ... work, commit ...
+# When done, PR into dev
+```
+
+This keeps `dev` clean — features that aren't ready don't block other work. Use a clear naming convention:
+- `feature/trust-engine` — new functionality
+- `fix/fuzzy-timing-offset` — bug fix
+- `refactor/event-queries` — cleanup
+
+### Release workflow
+
+1. **Develop** on `feature/*` branches, merge into `dev` via PR
+2. **When a release is ready** (all planned features merged into `dev`): PR from `dev` → `staging`
+3. **CI runs all tests** on `staging`. If something fails, fix it on `dev` and re-merge into `staging`
+4. **Once staging is green** and QA passes: PR from `staging` → `main` — production release
+5. Never develop directly on `staging` or `main` — always fix on `dev` first
+
 ## Documentation
 
 | Document | Description |
@@ -144,3 +183,4 @@ All authenticated endpoints require a Clerk session token in `Authorization: Bea
 | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Build plan |
 | [`docs/TASKS.md`](docs/TASKS.md) | Task tracker |
 | [`docs/schema.dbml`](docs/schema.dbml) | Database diagram (paste at dbdiagram.io) |
+| [`docs/TESTING_PLAN.md`](docs/TESTING_PLAN.md) | Automated testing strategy & implementation plan |
