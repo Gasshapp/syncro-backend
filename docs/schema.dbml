@@ -1,0 +1,249 @@
+// Syncro — Database Schema for dbdiagram.io
+// Paste this at https://dbdiagram.io/d
+
+// ─── CORE ENUMS ───
+
+Enum group_role {
+  admin
+  member
+}
+
+// ─── CORE TABLES ───
+
+Table core_users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  clerk_id varchar(255) [unique, not null]
+  display_name varchar(100) [not null]
+  avatar_url text
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+}
+
+Table core_groups {
+  id uuid [pk, default: `gen_random_uuid()`]
+  creator_id uuid [not null, ref: > core_users.id]
+  parent_group_id uuid [ref: > core_groups.id]
+  name varchar(100) [not null]
+  created_at timestamptz [default: `now()`]
+}
+
+Table core_group_members {
+  id uuid [pk, default: `gen_random_uuid()`]
+  group_id uuid [not null, ref: > core_groups.id]
+  user_id uuid [not null, ref: > core_users.id]
+  role group_role [not null, default: 'member']
+  joined_at timestamptz [default: `now()`]
+
+  indexes {
+    (group_id, user_id) [unique]
+  }
+}
+
+Table core_tags {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(50) [unique, not null]
+  created_at timestamptz [default: `now()`]
+}
+
+Table core_contacts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > core_users.id]
+  contact_user_id uuid [not null, ref: > core_users.id]
+  nickname varchar(100)
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (user_id, contact_user_id) [unique]
+  }
+}
+
+// ─── SYNCRO ENUMS ───
+
+Enum plan {
+  free
+  pro
+  business
+}
+
+Enum importance {
+  low
+  medium
+  high
+  critical
+}
+
+Enum trust_level {
+  none
+  low
+  medium
+  high
+  full
+}
+
+Enum visibility_mode {
+  normal
+  public
+  ghost
+}
+
+Enum event_source {
+  manual
+  google
+  outlook
+  ical
+}
+
+Enum request_status {
+  pending
+  accepted
+  declined
+  expired
+  cancelled
+}
+
+Enum rsvp_status {
+  pending
+  available
+  unavailable
+}
+
+Enum detail_level {
+  only_busy
+  title_only
+  full_details
+}
+
+Enum notification_type {
+  urgency_alert
+  scheduling_request
+  group_invite
+}
+
+// ─── EXTENSIONS ───
+
+Table syncro_user_settings {
+  user_id uuid [pk, ref: - core_users.id]
+  timezone varchar(50) [not null, default: 'UTC']
+  plan plan [not null, default: 'free']
+}
+
+Table syncro_group_settings {
+  group_id uuid [pk, ref: - core_groups.id]
+  description text
+  default_event_visibility visibility_mode [default: 'normal']
+  is_siloed boolean [default: false]
+  is_archived boolean [default: false]
+}
+
+Table syncro_user_tags {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > core_users.id]
+  tag_id uuid [not null, ref: > core_tags.id]
+  color varchar(7) [default: '#6366F1']
+  icon varchar(50)
+  default_trust_level trust_level [default: 'low']
+
+  indexes {
+    (user_id, tag_id) [unique]
+  }
+}
+
+// ─── CORE SYNCRO LOGIC ───
+
+Table syncro_events {
+  id uuid [pk, default: `gen_random_uuid()`]
+  creator_user_id uuid [not null, ref: > core_users.id]
+  group_id uuid [ref: > core_groups.id]
+  title varchar(200) [not null]
+  description text
+  location text
+  start_time timestamptz [not null]
+  end_time timestamptz [not null]
+  importance importance [default: 'medium']
+  source event_source [default: 'manual']
+  created_at timestamptz [default: `now()`]
+}
+
+Table syncro_event_participants {
+  id uuid [pk, default: `gen_random_uuid()`]
+  event_id uuid [not null, ref: > syncro_events.id]
+  user_id uuid [not null, ref: > core_users.id]
+  rsvp_status rsvp_status [default: 'pending']
+  visibility visibility_mode [default: 'normal']
+  padding_time_minutes integer [default: 0]
+  fuzzy_zone_before_minutes integer [default: 0]
+  fuzzy_zone_after_minutes integer [default: 0]
+
+  indexes {
+    (event_id, user_id) [unique]
+  }
+}
+
+Table syncro_contact_permissions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > core_users.id]
+  contact_id uuid [not null, ref: > core_contacts.id]
+  user_tag_id uuid [ref: > syncro_user_tags.id]
+  trust_level trust_level [default: 'low']
+  can_see_title boolean [not null, default: false]
+  can_see_location boolean [not null, default: false]
+  can_see_description boolean [not null, default: false]
+
+  indexes {
+    (user_id, contact_id, user_tag_id) [unique]
+  }
+}
+
+Table syncro_visibility_overrides {
+  id uuid [pk, default: `gen_random_uuid()`]
+  event_id uuid [not null, ref: > syncro_events.id]
+  target_user_id uuid [ref: > core_users.id]
+  target_group_id uuid [ref: > core_groups.id]
+  granted_trust_level trust_level [default: 'full']
+  detail_level detail_level [default: 'title_only']
+
+  indexes {
+    (event_id, target_user_id, target_group_id) [unique]
+  }
+}
+
+// ─── GUESTS, NOTIFICATIONS, & ACTIVE HOURS ───
+
+Table syncro_shadow_users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar [unique, not null]
+  display_name varchar
+  is_verified boolean [default: false]
+  last_active_at timestamptz [default: `now()`]
+}
+
+Table syncro_guest_invites {
+  id uuid [pk, default: `gen_random_uuid()`]
+  event_id uuid [not null, ref: > syncro_events.id]
+  shadow_user_id uuid [not null, ref: > syncro_shadow_users.id]
+  token varchar [unique, not null]
+  expires_at timestamptz [not null]
+}
+
+Table syncro_notifications {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > core_users.id]
+  source_type notification_type [not null]
+  source_id uuid [not null]
+  importance importance [default: 'medium']
+  is_read boolean [default: false]
+  created_at timestamptz [default: `now()`]
+}
+
+Table syncro_active_hours {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > core_users.id]
+  user_tag_id uuid [not null, ref: > syncro_user_tags.id]
+  day_of_week integer [not null]
+  start_time time [not null]
+  end_time time [not null]
+
+  indexes {
+    (user_id, user_tag_id, day_of_week) [unique]
+  }
+}

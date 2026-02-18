@@ -70,6 +70,10 @@ drizzle/meta/
 coverage/
 .nyc_output/
 
+# Yalc
+.yalc/
+yalc.lock
+
 # Misc
 *.pid
 *.seed

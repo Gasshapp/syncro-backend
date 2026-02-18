@@ -14,7 +14,12 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit"
   },
-  "keywords": ["availability", "scheduling", "privacy", "calendar"],
+  "keywords": [
+    "availability",
+    "scheduling",
+    "privacy",
+    "calendar"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",
@@ -38,6 +43,7 @@
     "@fastify/helmet": "^13.0.2",
     "@fastify/rate-limit": "^10.3.0",
     "@fastify/websocket": "^11.2.0",
+    "@gasshapp-core/db": "github:Gasshapp/gasshapp-core",
     "@sinclair/typebox": "^0.34.48",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.1",
